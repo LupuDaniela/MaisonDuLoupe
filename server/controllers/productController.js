@@ -1,39 +1,25 @@
 const db = require('../db');
 const { validationResult } = require('express-validator');
+const Product = require('../models/Product');
+const { ValidationError, NotFoundError } = require('../exceptions');
 
 
 exports.getAllProducts = async (req, res) => {
   try {
-    const result = await db.query(`
-      SELECT 
-        p.product_id, p.product_name, p.description, p.price, 
-        p.stock_quantity, p.portion_quantity, p.image_url, p.is_available,
-        c.category_id, c.category_name,
-        COALESCE(
-          json_agg(
-            json_build_object('allergen_id', a.allergen_id, 'name', a.name)
-          ) FILTER (WHERE a.allergen_id IS NOT NULL), 
-          '[]'
-        ) as allergens
-      FROM products p
-      LEFT JOIN categories c ON p.category_id = c.category_id
-      LEFT JOIN product_allergens pa ON p.product_id = pa.product_id
-      LEFT JOIN allergens a ON pa.allergen_id = a.allergen_id
-      GROUP BY p.product_id, c.category_id, c.category_name
-      ORDER BY p.product_name
-    `);
-    
+    const productModel = new Product();
+    const products = await productModel.findAllWithDetails();
+
     res.json({
       success: true,
-      count: result.rows.length,
-      data: result.rows
+      count: products.length,
+      data: products
     });
   } catch (error) {
     console.error('Get products error:', error);
-    res.status(500).json({ 
-      success: false, 
+    res.status(500).json({
+      success: false,
       message: 'Server error',
-      error: error.message 
+      error: error.message
     });
   }
 };
@@ -42,38 +28,21 @@ exports.getAllProducts = async (req, res) => {
 exports.getProductsByCategory = async (req, res) => {
   try {
     const { categoryId } = req.params;
-    
-    const result = await db.query(`
-      SELECT 
-        p.product_id, p.product_name, p.description, p.price, 
-        p.stock_quantity, p.portion_quantity, p.image_url, p.is_available,
-        c.category_id, c.category_name,
-        COALESCE(
-          json_agg(
-            json_build_object('allergen_id', a.allergen_id, 'name', a.name)
-          ) FILTER (WHERE a.allergen_id IS NOT NULL), 
-          '[]'
-        ) as allergens
-      FROM products p
-      LEFT JOIN categories c ON p.category_id = c.category_id
-      LEFT JOIN product_allergens pa ON p.product_id = pa.product_id
-      LEFT JOIN allergens a ON pa.allergen_id = a.allergen_id
-      WHERE p.category_id = $1
-      GROUP BY p.product_id, c.category_id, c.category_name
-      ORDER BY p.product_name
-    `, [categoryId]);
-    
+
+    const productModel = new Product();
+    const products = await productModel.findByCategory(categoryId);
+
     res.json({
       success: true,
-      count: result.rows.length,
-      data: result.rows
+      count: products.length,
+      data: products
     });
   } catch (error) {
     console.error('Get products by category error:', error);
-    res.status(500).json({ 
-      success: false, 
+    res.status(500).json({
+      success: false,
       message: 'Server error',
-      error: error.message 
+      error: error.message
     });
   }
 };
@@ -82,43 +51,30 @@ exports.getProductsByCategory = async (req, res) => {
 exports.getProduct = async (req, res) => {
   try {
     const { id } = req.params;
-    
-    const result = await db.query(`
-      SELECT 
-        p.product_id, p.product_name, p.description, p.price, 
-        p.stock_quantity, p.portion_quantity, p.image_url, p.is_available,
-        c.category_id, c.category_name,
-        COALESCE(
-          json_agg(
-            json_build_object('allergen_id', a.allergen_id, 'name', a.name)
-          ) FILTER (WHERE a.allergen_id IS NOT NULL), 
-          '[]'
-        ) as allergens
-      FROM products p
-      LEFT JOIN categories c ON p.category_id = c.category_id
-      LEFT JOIN product_allergens pa ON p.product_id = pa.product_id
-      LEFT JOIN allergens a ON pa.allergen_id = a.allergen_id
-      WHERE p.product_id = $1
-      GROUP BY p.product_id, c.category_id, c.category_name
-    `, [id]);
-    
-    if (result.rows.length === 0) {
-      return res.status(404).json({ 
-        success: false, 
-        message: 'Product not found' 
-      });
+
+    const productModel = new Product();
+    const product = await productModel.findById(id);
+
+    // Folosim excepția custom NotFoundError
+    if (!product) {
+      throw NotFoundError.product(id);
     }
 
     res.json({
       success: true,
-      data: result.rows[0]
+      data: product
     });
   } catch (error) {
+    // Handling pentru NotFoundError
+    if (error instanceof NotFoundError) {
+      return res.status(error.statusCode).json(error.toJSON());
+    }
+
     console.error('Get product error:', error);
-    res.status(500).json({ 
-      success: false, 
+    res.status(500).json({
+      success: false,
       message: 'Server error',
-      error: error.message 
+      error: error.message
     });
   }
 };
@@ -271,19 +227,31 @@ exports.updateProduct = async (req, res) => {
 exports.deleteProduct = async (req, res) => {
   try {
     const { id } = req.params;
-    
-    await db.query('DELETE FROM products WHERE product_id = $1', [id]);
+
+    const productModel = new Product();
+
+    // Verificăm dacă produsul există
+    const exists = await productModel.exists(id);
+    if (!exists) {
+      throw NotFoundError.product(id);
+    }
+
+    await productModel.delete(id);
 
     res.json({
       success: true,
       message: 'Product deleted successfully'
     });
   } catch (error) {
+    if (error instanceof NotFoundError) {
+      return res.status(error.statusCode).json(error.toJSON());
+    }
+
     console.error('Delete product error:', error);
-    res.status(500).json({ 
-      success: false, 
+    res.status(500).json({
+      success: false,
       message: 'Server error',
-      error: error.message 
+      error: error.message
     });
   }
 };
@@ -292,38 +260,21 @@ exports.deleteProduct = async (req, res) => {
 exports.searchProducts = async (req, res) => {
   try {
     const { keyword } = req.params;
-    
-    const result = await db.query(`
-      SELECT 
-        p.product_id, p.product_name, p.description, p.price, 
-        p.stock_quantity, p.is_available, p.image_url,
-        c.category_name,
-        COALESCE(
-          json_agg(
-            json_build_object('allergen_id', a.allergen_id, 'name', a.name)
-          ) FILTER (WHERE a.allergen_id IS NOT NULL), 
-          '[]'
-        ) as allergens
-      FROM products p
-      LEFT JOIN categories c ON p.category_id = c.category_id
-      LEFT JOIN product_allergens pa ON p.product_id = pa.product_id
-      LEFT JOIN allergens a ON pa.allergen_id = a.allergen_id
-      WHERE LOWER(p.product_name) LIKE LOWER($1) OR LOWER(p.description) LIKE LOWER($1)
-      GROUP BY p.product_id, c.category_name
-      ORDER BY p.product_name
-    `, [`%${keyword}%`]);
-    
+
+    const productModel = new Product();
+    const products = await productModel.search(keyword);
+
     res.json({
       success: true,
-      count: result.rows.length,
-      data: result.rows
+      count: products.length,
+      data: products
     });
   } catch (error) {
     console.error('Search products error:', error);
-    res.status(500).json({ 
-      success: false, 
+    res.status(500).json({
+      success: false,
       message: 'Server error',
-      error: error.message 
+      error: error.message
     });
   }
 };

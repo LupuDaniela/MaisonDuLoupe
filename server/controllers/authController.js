@@ -1,6 +1,8 @@
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const db = require('../db');
+const User = require('../models/User');
+const { ValidationError, NotFoundError } = require('../exceptions');
 
 const generateToken = (id) => {
   return jwt.sign({ id }, process.env.JWT_SECRET, {
@@ -13,33 +15,37 @@ exports.register = async (req, res) => {
   try {
     const { firstName, lastName, email, password, phoneNumber, deliveryAddress, role } = req.body;
 
-    if (!email || !password || !firstName || !lastName) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide all required fields'
-      });
+    // Folosim ValidationError pentru validări
+    try {
+      ValidationError.validateRequiredFields(req.body, ['firstName', 'lastName', 'email', 'password']);
+      ValidationError.validateEmail(email);
+      ValidationError.validatePassword(password);
+      if (phoneNumber) {
+        ValidationError.validatePhoneNumber(phoneNumber);
+      }
+    } catch (validationError) {
+      return res.status(validationError.statusCode).json(validationError.toJSON());
     }
 
-    const userExists = await db.query('SELECT * FROM users WHERE email = $1', [email]);
-    
-    if (userExists.rows.length > 0) {
-      return res.status(400).json({
-        success: false,
-        message: 'User already exists with this email'
-      });
+    const userModel = new User();
+
+    // Verificăm dacă email-ul există deja
+    const emailExists = await userModel.emailExists(email);
+    if (emailExists) {
+      const error = new ValidationError('User already exists with this email', 'email', email);
+      return res.status(error.statusCode).json(error.toJSON());
     }
 
-    const salt = await bcrypt.genSalt(10);
-    const passwordHash = await bcrypt.hash(password, salt);
-
-    const result = await db.query(
-      `INSERT INTO users (first_name, last_name, email, password_hash, phone_number, delivery_address, role)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
-       RETURNING user_id, first_name, last_name, email, role, created_at`,
-      [firstName, lastName, email, passwordHash, phoneNumber, deliveryAddress, role || 'client']
-    );
-
-    const user = result.rows[0];
+    // Creăm utilizatorul cu parola hash-uită
+    const user = await userModel.createWithHashedPassword({
+      firstName,
+      lastName,
+      email,
+      password,
+      phoneNumber,
+      deliveryAddress,
+      role: role || 'client'
+    });
 
     const token = generateToken(user.user_id);
 
@@ -70,27 +76,20 @@ exports.login = async (req, res) => {
   try {
     const { email, password } = req.body;
 
-    if (!email || !password) {
-      return res.status(400).json({
-        success: false,
-        message: 'Please provide email and password'
-      });
+    // Validare
+    try {
+      ValidationError.validateRequiredFields(req.body, ['email', 'password']);
+      ValidationError.validateEmail(email);
+    } catch (validationError) {
+      return res.status(validationError.statusCode).json(validationError.toJSON());
     }
 
-    const result = await db.query('SELECT * FROM users WHERE email = $1', [email]);
-    
-    if (result.rows.length === 0) {
-      return res.status(401).json({
-        success: false,
-        message: 'Invalid credentials'
-      });
-    }
+    const userModel = new User();
 
-    const user = result.rows[0];
+    // Verificăm parola folosind modelul User
+    const user = await userModel.verifyPassword(email, password);
 
-    const isPasswordCorrect = await bcrypt.compare(password, user.password_hash);
-    
-    if (!isPasswordCorrect) {
+    if (!user) {
       return res.status(401).json({
         success: false,
         message: 'Invalid credentials'
@@ -126,19 +125,12 @@ exports.login = async (req, res) => {
 
 exports.getProfile = async (req, res) => {
   try {
-    const result = await db.query(
-      'SELECT user_id, first_name, last_name, email, phone_number, delivery_address, role, created_at FROM users WHERE user_id = $1',
-      [req.user.user_id]
-    );
+    const userModel = new User();
+    const user = await userModel.findById(req.user.user_id);
 
-    if (result.rows.length === 0) {
-      return res.status(404).json({
-        success: false,
-        message: 'User not found'
-      });
+    if (!user) {
+      throw NotFoundError.user(req.user.user_id);
     }
-
-    const user = result.rows[0];
 
     res.json({
       success: true,
@@ -154,6 +146,10 @@ exports.getProfile = async (req, res) => {
       }
     });
   } catch (error) {
+    if (error instanceof NotFoundError) {
+      return res.status(error.statusCode).json(error.toJSON());
+    }
+
     console.error('Get profile error:', error);
     res.status(500).json({
       success: false,
@@ -168,15 +164,22 @@ exports.updateProfile = async (req, res) => {
   try {
     const { firstName, lastName, phoneNumber, deliveryAddress } = req.body;
 
-    const result = await db.query(
-      `UPDATE users 
-       SET first_name = $1, last_name = $2, phone_number = $3, delivery_address = $4
-       WHERE user_id = $5
-       RETURNING user_id, first_name, last_name, email, phone_number, delivery_address, role`,
-      [firstName, lastName, phoneNumber, deliveryAddress, req.user.user_id]
-    );
+    // Validare telefon dacă este furnizat
+    if (phoneNumber) {
+      try {
+        ValidationError.validatePhoneNumber(phoneNumber);
+      } catch (validationError) {
+        return res.status(validationError.statusCode).json(validationError.toJSON());
+      }
+    }
 
-    const user = result.rows[0];
+    const userModel = new User();
+    const user = await userModel.updateProfile(req.user.user_id, {
+      firstName,
+      lastName,
+      phoneNumber,
+      deliveryAddress
+    });
 
     res.json({
       success: true,

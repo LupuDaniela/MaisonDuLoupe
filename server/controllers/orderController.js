@@ -1,68 +1,53 @@
 const db = require('../db');
+const Order = require('../models/Order');
+const { ValidationError, NotFoundError } = require('../exceptions');
 
 exports.createOrder = async (req, res) => {
-  const client = await db.pool.connect();
   try {
     const { items, totalBeforeDiscount, discountApplied, transportCost, totalFinal } = req.body;
-    
-    await client.query('BEGIN');
-    
-    const orderResult = await client.query(
-      `INSERT INTO orders (user_id, total_before_discount, discount_applied, transport_cost, total_final, estimated_delivery_time)
-       VALUES ($1, $2, $3, $4, $5, NOW() + INTERVAL '40 minutes')
-       RETURNING order_id, order_code`,
-      [req.user.user_id, totalBeforeDiscount, discountApplied, transportCost, totalFinal]
-    );
-    
-    const orderId = orderResult.rows[0].order_id;
-    
-    for (const item of items) {
-      await client.query(
-        'INSERT INTO order_items (order_id, product_id, menu_id, quantity, unit_price) VALUES ($1, $2, $3, $4, $5)',
-        [orderId, item.product_id, item.menu_id, item.quantity, item.unit_price]
-      );
+
+    // Validare
+    try {
+      ValidationError.validateRequiredFields(req.body, ['items', 'totalFinal']);
+      ValidationError.validatePrice(totalFinal);
+
+      if (!Array.isArray(items) || items.length === 0) {
+        throw new ValidationError('Order must contain at least one item', 'items', items);
+      }
+    } catch (validationError) {
+      return res.status(validationError.statusCode).json(validationError.toJSON());
     }
-    
-    await client.query('COMMIT');
-    
+
+    const orderModel = new Order();
+
+    // Creăm comanda folosind modelul
+    const order = await orderModel.createWithItems(
+      req.user.user_id,
+      { totalBeforeDiscount, discountApplied, transportCost, totalFinal },
+      items
+    );
+
     res.status(201).json({
       success: true,
       message: 'Order placed successfully',
-      data: { orderId, orderCode: orderResult.rows[0].order_code }
+      data: { orderId: order.order_id, orderCode: order.order_code }
     });
   } catch (error) {
-    await client.query('ROLLBACK');
+    if (error instanceof ValidationError) {
+      return res.status(error.statusCode).json(error.toJSON());
+    }
+
     console.error('Create order error:', error);
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
-  } finally {
-    client.release();
   }
 };
 
 exports.getMyOrders = async (req, res) => {
   try {
-    const result = await db.query(
-      `SELECT o.*,
-       json_agg(
-         json_build_object(
-           'product_id', oi.product_id,
-           'menu_id', oi.menu_id,
-           'quantity', oi.quantity,
-           'unit_price', oi.unit_price,
-           'product_name', p.product_name,
-           'menu_name', m.menu_name
-         )
-       ) as items
-       FROM orders o
-       LEFT JOIN order_items oi ON o.order_id = oi.order_id
-       LEFT JOIN products p ON oi.product_id = p.product_id
-       LEFT JOIN menus m ON oi.menu_id = m.menu_id
-       WHERE o.user_id = $1
-       GROUP BY o.order_id
-       ORDER BY o.created_at DESC`,
-      [req.user.user_id]
-    );
-    res.json({ success: true, count: result.rows.length, data: result.rows });
+    const orderModel = new Order();
+    const orders = await orderModel.findByUser(req.user.user_id);
+
+    res.json({ success: true, count: orders.length, data: orders });
   } catch (error) {
     console.error('Get my orders error:', error);
     res.status(500).json({ success: false, message: 'Server error', error: error.message });
