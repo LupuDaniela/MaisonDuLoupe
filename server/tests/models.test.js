@@ -1,9 +1,3 @@
-/**
- * Models Tests
- * Testează funcționalitățile modelelor (BaseModel, Product, User, Order)
- * și excepțiile custom (ValidationError, NotFoundError)
- */
-
 const BaseModel = require('../models/BaseModel');
 const Product = require('../models/Product');
 const User = require('../models/User');
@@ -18,7 +12,6 @@ describe('Models and Inheritance Tests', () => {
     test('should extend IRepository interface', () => {
       const baseModel = new BaseModel('test_table');
 
-      // Verifică că BaseModel este instanță a IRepository
       expect(baseModel).toBeInstanceOf(IRepository);
       expect(baseModel).toBeInstanceOf(BaseModel);
     });
@@ -221,25 +214,21 @@ describe('Model Integration Tests', () => {
   test('should demonstrate complete inheritance chain', () => {
     const productModel = new Product();
 
-    // Product -> BaseModel -> IRepository
     expect(productModel).toBeInstanceOf(Product);
     expect(productModel).toBeInstanceOf(BaseModel);
     expect(productModel).toBeInstanceOf(IRepository);
 
-    // Verifică că are metodele din toate nivelurile
-    expect(typeof productModel.findAllWithDetails).toBe('function'); // Product
-    expect(typeof productModel.findAll).toBe('function'); // BaseModel
+    expect(typeof productModel.findAllWithDetails).toBe('function'); 
+    expect(typeof productModel.findAll).toBe('function'); 
   });
 
   test('should demonstrate exception inheritance chain', () => {
     const validationError = new ValidationError('Test');
     const notFoundError = new NotFoundError('Resource', 1);
 
-    // Ambele extind Error
     expect(validationError).toBeInstanceOf(Error);
     expect(notFoundError).toBeInstanceOf(Error);
 
-    // Dar sunt tipuri diferite
     expect(validationError).toBeInstanceOf(ValidationError);
     expect(notFoundError).toBeInstanceOf(NotFoundError);
   });

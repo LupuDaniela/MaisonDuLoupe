@@ -1,11 +1,6 @@
 const IRepository = require('../interfaces/IRepository');
 const db = require('../db');
 
-/**
- * BaseModel - Clasa de bază pentru toate modelele
- * Implementează interfața IRepository
- * Folosește moștenire pentru a partaja funcționalitatea comună între modele
- */
 
 class BaseModel extends IRepository {
   constructor(tableName, primaryKey = 'id') {
@@ -14,10 +9,7 @@ class BaseModel extends IRepository {
     this.primaryKey = primaryKey;
   }
 
-  /**
-   * Găsește toate înregistrările din tabel
-   * @returns {Promise<Array>}
-   */
+ 
   async findAll() {
     try {
       const query = `SELECT * FROM ${this.tableName} ORDER BY ${this.primaryKey}`;
@@ -28,11 +20,7 @@ class BaseModel extends IRepository {
     }
   }
 
-  /**
-   * Găsește o înregistrare după ID
-   * @param {number} id - ID-ul înregistrării
-   * @returns {Promise<Object|null>}
-   */
+ 
   async findById(id) {
     try {
       const query = `SELECT * FROM ${this.tableName} WHERE ${this.primaryKey} = $1`;
@@ -43,11 +31,7 @@ class BaseModel extends IRepository {
     }
   }
 
-  /**
-   * Creează o nouă înregistrare
-   * @param {Object} data - Datele înregistrării
-   * @returns {Promise<Object>}
-   */
+ 
   async create(data) {
     try {
       const keys = Object.keys(data);
@@ -68,12 +52,7 @@ class BaseModel extends IRepository {
     }
   }
 
-  /**
-   * Actualizează o înregistrare existentă
-   * @param {number} id - ID-ul înregistrării
-   * @param {Object} data - Datele actualizate
-   * @returns {Promise<Object>}
-   */
+ 
   async update(id, data) {
     try {
       const keys = Object.keys(data);
@@ -95,11 +74,7 @@ class BaseModel extends IRepository {
     }
   }
 
-  /**
-   * Șterge o înregistrare
-   * @param {number} id - ID-ul înregistrării
-   * @returns {Promise<boolean>}
-   */
+  
   async delete(id) {
     try {
       const query = `DELETE FROM ${this.tableName} WHERE ${this.primaryKey} = $1`;
@@ -110,10 +85,7 @@ class BaseModel extends IRepository {
     }
   }
 
-  /**
-   * Numără toate înregistrările din tabel
-   * @returns {Promise<number>}
-   */
+ 
   async count() {
     try {
       const query = `SELECT COUNT(*) as total FROM ${this.tableName}`;
@@ -124,11 +96,7 @@ class BaseModel extends IRepository {
     }
   }
 
-  /**
-   * Verifică dacă există o înregistrare cu ID-ul specificat
-   * @param {number} id - ID-ul înregistrării
-   * @returns {Promise<boolean>}
-   */
+ 
   async exists(id) {
     try {
       const record = await this.findById(id);

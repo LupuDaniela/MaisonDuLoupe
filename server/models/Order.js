@@ -1,22 +1,12 @@
 const BaseModel = require('./BaseModel');
 const db = require('../db');
 
-/**
- * Order Model
- * Extinde BaseModel (MOȘTENIRE)
- * Gestionează operațiile legate de comenzi
- */
 
 class Order extends BaseModel {
   constructor() {
     super('orders', 'order_id');
   }
 
-  /**
-   * Găsește toate comenzile unui utilizator
-   * @param {number} userId - ID-ul utilizatorului
-   * @returns {Promise<Array>}
-   */
   async findByUser(userId) {
     try {
       const result = await db.query(`
@@ -45,11 +35,7 @@ class Order extends BaseModel {
     }
   }
 
-  /**
-   * Găsește comenzi după status
-   * @param {string} status - Status-ul comenzii (pending, preparing, delivered, etc.)
-   * @returns {Promise<Array>}
-   */
+  
   async findByStatus(status) {
     try {
       const result = await db.query(`
@@ -78,19 +64,11 @@ class Order extends BaseModel {
     }
   }
 
-  /**
-   * Creează o comandă nouă cu produse (tranzacție)
-   * @param {number} userId - ID-ul utilizatorului
-   * @param {Object} orderData - Datele comenzii
-   * @param {Array} items - Lista de produse
-   * @returns {Promise<Object>}
-   */
   async createWithItems(userId, orderData, items) {
     const client = await db.pool.connect();
     try {
       await client.query('BEGIN');
 
-      // Creează comanda
       const { totalBeforeDiscount, discountApplied, transportCost, totalFinal } = orderData;
 
       const orderResult = await client.query(`
@@ -101,7 +79,6 @@ class Order extends BaseModel {
 
       const order = orderResult.rows[0];
 
-      // Adaugă produsele în comandă
       for (const item of items) {
         await client.query(`
           INSERT INTO order_items (order_id, product_id, menu_id, quantity, unit_price)
@@ -119,12 +96,7 @@ class Order extends BaseModel {
     }
   }
 
-  /**
-   * Actualizează status-ul unei comenzi
-   * @param {number} orderId - ID-ul comenzii
-   * @param {string} status - Noul status
-   * @returns {Promise<Object>}
-   */
+
   async updateStatus(orderId, status) {
     try {
       const result = await db.query(`
@@ -139,11 +111,7 @@ class Order extends BaseModel {
     }
   }
 
-  /**
-   * Calculează totalul comenzilor unui utilizator
-   * @param {number} userId - ID-ul utilizatorului
-   * @returns {Promise<number>}
-   */
+
   async getTotalSpent(userId) {
     try {
       const result = await db.query(`
@@ -157,11 +125,7 @@ class Order extends BaseModel {
     }
   }
 
-  /**
-   * Găsește comenzile recente (ultimele N zile)
-   * @param {number} days - Numărul de zile
-   * @returns {Promise<Array>}
-   */
+  
   async findRecent(days = 7) {
     try {
       const result = await db.query(`

@@ -1,8 +1,3 @@
-/**
- * Product Tests
- * Testează funcționalitățile modelului Product
- */
-
 const Product = require('../models/Product');
 const ValidationError = require('../exceptions/ValidationError');
 const NotFoundError = require('../exceptions/NotFoundError');
@@ -25,7 +20,6 @@ describe('Product Model Tests', () => {
         is_available: true
       };
 
-      // Mock test - în producție ar trebui să se conecteze la DB de test
       expect(productData.product_name).toBe('Test Product');
       expect(productData.price).toBeGreaterThan(0);
       expect(productData.stock_quantity).toBeGreaterThan(0);
@@ -79,7 +73,7 @@ describe('Product Model Tests', () => {
 
       expect(() => {
         ValidationError.validateQuantity(3.5);
-      }).toThrow(); // 3.5 nu este integer valid
+      }).toThrow(); 
     });
   });
 

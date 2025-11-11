@@ -1,8 +1,3 @@
-/**
- * Reservation Tests
- * Testează funcționalitățile rezervărilor
- */
-
 const ValidationError = require('../exceptions/ValidationError');
 const NotFoundError = require('../exceptions/NotFoundError');
 
@@ -56,7 +51,7 @@ describe('Reservation Tests', () => {
 
     test('should validate business hours', () => {
       const validTimes = ['12:00:00', '18:30:00', '21:00:00'];
-      const invalidTime = '03:00:00'; // Closed
+      const invalidTime = '03:00:00';
 
       expect(validTimes).toContain('18:30:00');
       expect(validTimes).not.toContain(invalidTime);

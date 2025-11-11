@@ -1,8 +1,3 @@
-/**
- * Category Tests
- * Testează funcționalitățile categoriilor
- */
-
 const ValidationError = require('../exceptions/ValidationError');
 const NotFoundError = require('../exceptions/NotFoundError');
 

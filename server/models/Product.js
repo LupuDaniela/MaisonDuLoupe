@@ -1,21 +1,13 @@
 const BaseModel = require('./BaseModel');
 const db = require('../db');
 
-/**
- * Product Model
- * Extinde BaseModel (MOȘTENIRE)
- * Gestionează operațiile legate de produse
- */
 
 class Product extends BaseModel {
   constructor() {
     super('products', 'product_id');
   }
 
-  /**
-   * Găsește toate produsele cu detalii complete (categorii și alergeni)
-   * @returns {Promise<Array>}
-   */
+
   async findAllWithDetails() {
     try {
       const result = await db.query(`
@@ -42,11 +34,7 @@ class Product extends BaseModel {
     }
   }
 
-  /**
-   * Găsește produse după categorie
-   * @param {number} categoryId - ID-ul categoriei
-   * @returns {Promise<Array>}
-   */
+ 
   async findByCategory(categoryId) {
     try {
       const result = await db.query(`
@@ -65,11 +53,7 @@ class Product extends BaseModel {
     }
   }
 
-  /**
-   * Caută produse după cuvânt cheie
-   * @param {string} keyword - Cuvântul cheie de căutat
-   * @returns {Promise<Array>}
-   */
+ 
   async search(keyword) {
     try {
       const result = await db.query(`
@@ -91,12 +75,8 @@ class Product extends BaseModel {
     }
   }
 
-  /**
-   * Actualizează stocul unui produs
-   * @param {number} productId - ID-ul produsului
-   * @param {number} quantity - Cantitatea de adăugat/scăzut
-   * @returns {Promise<Object>}
-   */
+  
+
   async updateStock(productId, quantity) {
     try {
       const result = await db.query(`
@@ -111,11 +91,7 @@ class Product extends BaseModel {
     }
   }
 
-  /**
-   * Verifică disponibilitatea unui produs
-   * @param {number} productId - ID-ul produsului
-   * @returns {Promise<boolean>}
-   */
+ 
   async isAvailable(productId) {
     try {
       const result = await db.query(

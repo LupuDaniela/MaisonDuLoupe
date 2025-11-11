@@ -2,22 +2,14 @@ const BaseModel = require('./BaseModel');
 const db = require('../db');
 const bcrypt = require('bcryptjs');
 
-/**
- * User Model
- * Extinde BaseModel (MOȘTENIRE)
- * Gestionează operațiile legate de utilizatori
- */
+
 
 class User extends BaseModel {
   constructor() {
     super('users', 'user_id');
   }
 
-  /**
-   * Găsește un utilizator după email
-   * @param {string} email - Email-ul utilizatorului
-   * @returns {Promise<Object|null>}
-   */
+ 
   async findByEmail(email) {
     try {
       const result = await db.query(
@@ -30,11 +22,7 @@ class User extends BaseModel {
     }
   }
 
-  /**
-   * Găsește utilizatori după rol
-   * @param {string} role - Rolul utilizatorului (client/employee)
-   * @returns {Promise<Array>}
-   */
+
   async findByRole(role) {
     try {
       const result = await db.query(
@@ -47,16 +35,11 @@ class User extends BaseModel {
     }
   }
 
-  /**
-   * Creează un nou utilizator cu parolă hash-uită
-   * @param {Object} userData - Datele utilizatorului
-   * @returns {Promise<Object>}
-   */
+
   async createWithHashedPassword(userData) {
     try {
       const { firstName, lastName, email, password, phoneNumber, deliveryAddress, role } = userData;
 
-      // Hash parola
       const salt = await bcrypt.genSalt(10);
       const passwordHash = await bcrypt.hash(password, salt);
 
@@ -72,12 +55,7 @@ class User extends BaseModel {
     }
   }
 
-  /**
-   * Verifică parola utilizatorului
-   * @param {string} email - Email-ul utilizatorului
-   * @param {string} password - Parola de verificat
-   * @returns {Promise<Object|null>}
-   */
+ 
   async verifyPassword(email, password) {
     try {
       const user = await this.findByEmail(email);
@@ -90,7 +68,6 @@ class User extends BaseModel {
         return null;
       }
 
-      // Returnează utilizatorul fără parola hash
       const { password_hash, ...userWithoutPassword } = user;
       return userWithoutPassword;
     } catch (error) {
@@ -98,12 +75,7 @@ class User extends BaseModel {
     }
   }
 
-  /**
-   * Actualizează profilul utilizatorului
-   * @param {number} userId - ID-ul utilizatorului
-   * @param {Object} profileData - Datele profilului
-   * @returns {Promise<Object>}
-   */
+ 
   async updateProfile(userId, profileData) {
     try {
       const { firstName, lastName, phoneNumber, deliveryAddress } = profileData;
@@ -125,11 +97,7 @@ class User extends BaseModel {
     }
   }
 
-  /**
-   * Verifică dacă un email există deja
-   * @param {string} email - Email-ul de verificat
-   * @returns {Promise<boolean>}
-   */
+ 
   async emailExists(email) {
     try {
       const user = await this.findByEmail(email);
